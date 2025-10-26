@@ -1,0 +1,11 @@
+/* frontend/style.css */
+.glass{
+  background: linear-gradient(135deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+  backdrop-filter: blur(8px) saturate(120%);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+video, canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}

@@ -1,0 +1,19 @@
+# Virtual environments
+emotion-env/
+.venv/
+venv/
+env/
+
+# Large model files
+*.h5
+*.hdf5
+
+# Python cache
+__pycache__/
+*.pyc
+
+# macOS system files
+.DS_Store
+
+# Others
+node_modules/
