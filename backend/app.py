@@ -147,3 +147,82 @@ if __name__ == "__main__":
     logger.info(f"🔧 Utils available: {utils_available}")
     
     app.run(host="0.0.0.0", port=port, debug=True)
+
+
+    # backend/app.py (add this new route)
+
+@app.route("/predict-upload", methods=["POST"])
+def predict_upload():
+    """Handle image file uploads for emotion detection"""
+    # Check if model is loaded
+    if not model_loaded:
+        return jsonify({
+            "error": "Model not loaded", 
+            "message": "Please run download_model.py first to create the model"
+        }), 503
+    
+    if not utils_available:
+        return jsonify({
+            "error": "Utils not available",
+            "message": "Required utilities failed to load"
+        }), 503
+
+    # Check if the post request has the file part
+    if 'file' not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+    
+    file = request.files['file']
+    
+    # If user does not select file, browser also submits an empty part without filename
+    if file.filename == '':
+        return jsonify({"error": "No file selected"}), 400
+    
+    if file:
+        try:
+            # Read image file
+            file_bytes = file.read()
+            
+            # Convert to base64 for compatibility with existing utils
+            import base64
+            image_b64 = base64.b64encode(file_bytes).decode('utf-8')
+            data_url = f"data:{file.content_type};base64,{image_b64}"
+            
+            # Use existing image processing pipeline
+            img_bgr = decode_base64_image(data_url)
+            
+            # Detect faces and predict emotions
+            faces = detect_faces(img_bgr)
+            results = []
+
+            if len(faces) == 0:
+                return jsonify({"faces": [], "message": "No faces detected in the uploaded image"})
+
+            for (x, y, w, h) in faces:
+                pad = int(0.1 * w)
+                x0, y0 = max(0, x - pad), max(0, y - pad)
+                x1, y1 = min(img_bgr.shape[1], x + w + pad), min(img_bgr.shape[0], y + h + pad)
+                face_crop = img_bgr[y0:y1, x0:x1]
+
+                input_arr = preprocess_for_emotion(face_crop, target_size=(48, 48))
+                preds = model.predict(input_arr, verbose=0)
+                class_idx = int(np.argmax(preds))
+                confidence = float(np.max(preds))
+                emotion = EMOTION_LABELS[class_idx]
+
+                results.append({
+                    "bbox": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)],
+                    "emotion": emotion,
+                    "confidence": confidence
+                })
+
+            return jsonify({
+                "faces": results,
+                "count": len(results),
+                "image_size": f"{img_bgr.shape[1]}x{img_bgr.shape[0]}"
+            })
+        
+        except Exception as e:
+            logger.error(f"❌ Upload prediction error: {str(e)}")
+            return jsonify({"error": "Image processing failed", "details": str(e)}), 500
+
+    return jsonify({"error": "Invalid file"}), 400
